@@ -1,0 +1,209 @@
+"""Home Assistant tests: config and options flow, sensors, holiday calendar.
+
+Needs pytest-homeassistant-custom-component (runs in CI).
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+from freezegun.api import FrozenDateTimeFactory
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import CONF_NAME
+from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
+from homeassistant.data_entry_flow import FlowResultType
+
+from custom_components.stundenplan.const import (
+    CONF_NO_SCHOOL_CALENDAR,
+    CONF_TIMETABLE,
+    CONF_TIMETABLE_YAML,
+    DOMAIN,
+)
+from custom_components.stundenplan.timetable import parse_timetable
+
+TIMETABLE_YAML = """
+periods: [08:00-08:45, 08:50-09:35, 09:55-10:40]
+days:
+  mo: [Deutsch, Ma, Sport]
+  di: [Deutsch, Ma, Sport]
+  mi: [Musik]
+  do: [Ma]
+  fr: [Kunst]
+items:
+  Sport: Turnbeutel
+subjects:
+  Ma: Mathe
+colors:
+  Mathe: "#1e88e5"
+"""
+
+TIMETABLE = parse_timetable(
+    {
+        "periods": ["08:00-08:45", "08:50-09:35", "09:55-10:40"],
+        "days": {
+            "mo": ["Deutsch", "Ma", "Sport"],
+            "di": ["Deutsch", "Ma", "Sport"],
+            "mi": ["Musik"],
+            "do": ["Ma"],
+            "fr": ["Kunst"],
+        },
+        "items": {"Sport": "Turnbeutel"},
+        "subjects": {"Ma": "Mathe"},
+    }
+)
+
+TIMETABLE_SENSOR = "sensor.mia_timetable"
+CURRENT_SENSOR = "sensor.mia_current_lesson"
+
+
+@pytest.fixture(autouse=True)
+async def _timezone(hass: HomeAssistant) -> None:
+    await hass.config.async_set_time_zone("Europe/Berlin")
+
+
+async def _setup(hass: HomeAssistant, options: dict[str, Any]) -> MockConfigEntry:
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Mia",
+        unique_id="mia",
+        data={CONF_NAME: "Mia"},
+        options=options,
+        entry_id="mia-entry",
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+async def test_config_flow_creates_entry_with_timetable(hass: HomeAssistant) -> None:
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    assert result["type"] is FlowResultType.FORM
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_NAME: " Mia "})
+    assert result["step_id"] == "timetable"
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_TIMETABLE_YAML: "days: {mo: [Mathe], di: oops}"}
+    )
+    assert result["errors"] == {CONF_TIMETABLE_YAML: "invalid_timetable"}
+    assert "Liste" in result["description_placeholders"]["error"]
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_TIMETABLE_YAML: TIMETABLE_YAML}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == "Mia"
+    assert result["options"][CONF_TIMETABLE]["colors"] == {"Mathe": "#1e88e5"}
+
+
+async def test_config_flow_without_timetable_and_duplicate(hass: HomeAssistant) -> None:
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_NAME: "Mia"})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["options"] == {}
+    await hass.async_block_till_done()
+    assert hass.states.get(TIMETABLE_SENSOR).state == "Kein Stundenplan"
+
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_NAME: "mia"})
+    assert result["type"] is FlowResultType.ABORT
+
+
+async def test_sensors_follow_the_school_day(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    freezer.move_to("2026-12-07 08:55:00+01:00")  # Monday, 2nd lesson
+    await _setup(hass, {CONF_TIMETABLE: TIMETABLE})
+
+    state = hass.states.get(TIMETABLE_SENSOR)
+    assert state.state == "Heute"
+    assert state.attributes["date"] == "2026-12-07"
+    assert state.attributes["items"] == "Turnbeutel"
+    assert state.attributes["summary"] == "Heute · 3 Std. bis 10:40"
+    assert state.attributes["display"].splitlines()[1] == "2|Mathe||08:50|09:35|now"
+    assert len(state.attributes["week_days"]) == 5
+
+    current = hass.states.get(CURRENT_SENSOR)
+    assert current.state == "Mathe"
+    assert current.attributes["next_subject"] == "Sport"
+
+    freezer.move_to("2026-12-07 11:00:00+01:00")
+    await hass.config_entries.async_reload("mia-entry")
+    await hass.async_block_till_done()
+    assert hass.states.get(TIMETABLE_SENSOR).state == "Morgen"
+    assert hass.states.get(CURRENT_SENSOR).state == "Schulschluss"
+
+
+async def test_holiday_calendar_skips_days(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    freezer.move_to("2026-12-07 12:00:00+01:00")  # Monday after school
+    calls: list[ServiceCall] = []
+
+    async def get_events(call: ServiceCall) -> dict[str, Any]:
+        calls.append(call)
+        return {
+            "calendar.ferien": {
+                "events": [{"start": "2026-12-08", "end": "2026-12-10", "summary": "Frei"}]
+            }
+        }
+
+    hass.services.async_register(
+        "calendar", "get_events", get_events, supports_response=SupportsResponse.ONLY
+    )
+    await _setup(hass, {CONF_TIMETABLE: TIMETABLE, CONF_NO_SCHOOL_CALENDAR: "calendar.ferien"})
+
+    state = hass.states.get(TIMETABLE_SENSOR)
+    assert state.state == "Donnerstag"
+    assert state.attributes["no_school"] == ["2026-12-08", "2026-12-09"]
+    assert [day["school_day"] for day in state.attributes["week_days"]] == [
+        True,
+        False,
+        False,
+        True,
+        True,
+    ]
+    assert calls
+
+
+async def test_missing_calendar_does_not_break_setup(hass: HomeAssistant) -> None:
+    entry = await _setup(
+        hass, {CONF_TIMETABLE: TIMETABLE, CONF_NO_SCHOOL_CALENDAR: "calendar.missing"}
+    )
+    assert entry.state is ConfigEntryState.LOADED
+    assert hass.states.get(TIMETABLE_SENSOR) is not None
+
+
+async def test_options_flow_edits_timetable_and_calendar(hass: HomeAssistant) -> None:
+    entry = await _setup(hass, {CONF_TIMETABLE: TIMETABLE})
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["step_id"] == "init"
+    shown = result["data_schema"].schema
+    suggested = next(
+        key.description["suggested_value"] for key in shown if key == CONF_TIMETABLE_YAML
+    )
+    assert "Deutsch" in suggested
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_TIMETABLE_YAML: "periods: [8:00-7:00]\ndays: {mo: [Mathe]}"}
+    )
+    assert result["errors"] == {CONF_TIMETABLE_YAML: "invalid_timetable"}
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {CONF_TIMETABLE_YAML: "days: {mo: [Kunst]}", CONF_NO_SCHOOL_CALENDAR: "calendar.ferien"},
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert entry.options[CONF_NO_SCHOOL_CALENDAR] == "calendar.ferien"
+    assert entry.options[CONF_TIMETABLE]["weeks"]["a"]["mo"] == [{"subject": "Kunst", "room": ""}]
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {})
+    await hass.async_block_till_done()
+    assert entry.options == {}
+    assert hass.states.get(TIMETABLE_SENSOR).state == "Kein Stundenplan"
