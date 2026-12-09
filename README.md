@@ -1,6 +1,8 @@
 # Stundenplan
 
-A Home Assistant integration that keeps **each child's timetable in one place** and exposes it as sensors: for a dashboard card, for automations and for ESPHome displays.
+A Home Assistant integration that keeps **each child's timetable in one place** and exposes it as sensors: for the included dashboard card, for automations and for ESPHome displays.
+
+![The card: week view and day view, light and dark](docs/preview.png)
 
 > Status: **0.1.0, in development.** Not yet tested in a real Home Assistant.
 
@@ -10,6 +12,7 @@ A Home Assistant integration that keeps **each child's timetable in one place** 
 - **The YAML of a manual [Stundenplan card](https://github.com/fabel-smith/stundenplan-card)** (`rows` / `rows_b`, `subject_aliases`) can be pasted as is.
 - **The shown day switches by itself:** today until the last lesson ends, then the next school day. Weekends and the days of an optional **holiday calendar** (all-day events) are skipped.
 - **The current lesson** as its own sensor: subject, break, before or after school, and the next lesson.
+- **A dashboard card** (week or day), shipped and loaded by the integration: no resource to add.
 - **Lines for ESPHome** in a `display` attribute, so a display only splits text and never parses JSON.
 
 No cloud, no polling of a school server: everything is calculated in Home Assistant once a minute.
@@ -76,6 +79,29 @@ With a German interface and the name "Mia" (English IDs in brackets):
 
 `lessons`, `display`, `week_days`, `periods`, `colors` and `no_school` are not written to the recorder.
 
+## Dashboard card
+
+The integration serves the card and loads it on every dashboard, so after a restart it appears as **Stundenplan Card** in the card picker. It only shows what the sensor holds; the timetable is edited under **Configure**.
+
+```yaml
+type: custom:stundenplan-card
+entity: sensor.mia_stundenplan
+view: week            # week (default) or day
+```
+
+| Option | Default | |
+|---|---|---|
+| `entity` | – | the child's `…_stundenplan` sensor |
+| `title` | the child's name | |
+| `view` | `week` | `week`: Monday to Friday of the shown day; `day`: the shown day as a list |
+| `show_header` | `true` | name, calendar week and A/B week |
+| `show_times` | `true` | lesson times |
+| `show_rooms` | `true` | |
+| `show_teachers` | `false` | |
+| `show_items` | `true` | "Mitbringen: …" of the shown day |
+
+The shown day is highlighted, the current lesson framed, past lessons are faded and holidays hatched. Tapping the card opens the sensor's details. One card per child; put several into a grid or a horizontal stack.
+
 ## Display format (for ESPHome)
 
 Attribute `display` of `sensor.mia_stundenplan`: one line per lesson of the shown day, fields separated by `|`:
@@ -91,7 +117,7 @@ A free period keeps its line with an empty subject. `state` is `now`, `past` or 
 
 ## For developers
 
-See [AGENTS.md](AGENTS.md). Tests: `pytest`, lint: `ruff check custom_components tests`.
+See [AGENTS.md](AGENTS.md). Tests: `pytest` and `node --test tests/*.mjs`, lint: `ruff check custom_components tests`. Preview of the card: open `docs/preview.html` through a local web server; `sh docs/render-preview.sh` renders `docs/preview.png`.
 
 ## Disclaimer
 

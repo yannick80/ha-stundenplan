@@ -8,3 +8,4 @@
 - Optional holiday calendar: its all-day events are days without school.
 - Sensor "Stundenplan": the shown day (today until school ends, then the next school day) with its lessons, the week, a one-line summary and `display` lines for ESPHome.
 - Sensor "Aktuelle Stunde": the running lesson, break, before or after school, and the next lesson.
+- Stundenplan Card for dashboards, loaded by the integration itself: the week or the shown day, current lesson framed, subject colours, rooms, teachers and things to take along.

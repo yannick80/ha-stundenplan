@@ -6,6 +6,9 @@ from datetime import timedelta
 
 DOMAIN = "stundenplan"
 
+CARD_FILE = "stundenplan-card.js"
+CARD_URL = f"/{DOMAIN}/{CARD_FILE}"
+
 CONF_NO_SCHOOL_CALENDAR = "no_school_calendar"
 CONF_TIMETABLE = "timetable"
 CONF_TIMETABLE_YAML = "timetable_yaml"

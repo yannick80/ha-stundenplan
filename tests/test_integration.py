@@ -207,3 +207,37 @@ async def test_options_flow_edits_timetable_and_calendar(hass: HomeAssistant) ->
     await hass.async_block_till_done()
     assert entry.options == {}
     assert hass.states.get(TIMETABLE_SENSOR).state == "Kein Stundenplan"
+
+
+async def test_card_is_served_and_loaded(hass: HomeAssistant, hass_client) -> None:
+    from unittest.mock import patch
+
+    from homeassistant.setup import async_setup_component
+
+    assert await async_setup_component(hass, "http", {})
+    hass.config.components.add("frontend")
+    with patch("custom_components.stundenplan.add_extra_js_url") as add_url:
+        await _setup(hass, {CONF_TIMETABLE: TIMETABLE})
+    url = add_url.call_args[0][1]
+    assert url == f"/stundenplan/stundenplan-card.js?v={_manifest_version()}"
+    response = await (await hass_client()).get(url)
+    assert response.status == 200
+    assert "customElements.define" in await response.text()
+
+
+def _manifest_version() -> str:
+    import json
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent / "custom_components" / "stundenplan"
+    return json.loads((root / "manifest.json").read_text())["version"]
+
+
+def test_card_version_matches_manifest() -> None:
+    from pathlib import Path
+
+    card = (
+        Path(__file__).resolve().parent.parent
+        / "custom_components/stundenplan/frontend/stundenplan-card.js"
+    ).read_text()
+    assert f'const VERSION = "{_manifest_version()}";' in card
