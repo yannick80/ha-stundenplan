@@ -1,0 +1,14 @@
+{
+  "domain": "stundenplan",
+  "name": "Stundenplan",
+  "after_dependencies": ["calendar", "frontend", "http"],
+  "codeowners": ["@yannick80"],
+  "config_flow": true,
+  "documentation": "https://github.com/yannick80/ha-stundenplan",
+  "integration_type": "helper",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/yannick80/ha-stundenplan/issues",
+  "loggers": ["custom_components.stundenplan"],
+  "requirements": [],
+  "version": "0.1.0"
+}
