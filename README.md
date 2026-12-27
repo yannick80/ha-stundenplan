@@ -4,13 +4,14 @@ A Home Assistant integration that keeps **each child's timetable in one place** 
 
 ![The card: week view and day view, light and dark](docs/preview.png)
 
-> Status: **0.2.0.** Tests run against Home Assistant's test environment; little experience in a real one yet.
+> Status: **0.3.0.** Tests run against Home Assistant's test environment; little experience in a real one yet.
 
 ## What you get
 
 - **One entry per child.** The timetable is maintained as YAML under **Configure**, with lesson times, A/B weeks (by calendar week), rooms, teachers, things to take along, display names for abbreviations and a colour per subject.
 - **The YAML of a manual [Stundenplan card](https://github.com/fabel-smith/stundenplan-card)** (`rows` / `rows_b`, `subject_aliases`) can be pasted as is.
 - **The shown day switches by itself:** today until the last lesson ends, then the next school day. Weekends, the days of an optional **holiday calendar** (all-day events) and the public holidays of an optional **Workday sensor** are skipped.
+- **Holidays are shown as holidays:** with three or more days off in a row the sensor says so (`Weihnachtsferien · Schule ab Mi 13.1.`, the name comes from the holiday calendar, without one it is `Schulfrei`) instead of a day far away. From noon of the last day off it shows the first day of school.
 - **The current lesson** as its own sensor: subject, break, before or after school, and the next lesson.
 - **A dashboard card** (week or day), shipped and loaded by the integration: no resource to add.
 - **Lines for ESPHome** in a `display` attribute, so a display only splits text and never parses JSON.
@@ -71,12 +72,13 @@ With a German interface and the name "Mia" (English IDs in brackets):
 
 | Entity | State | Main attributes |
 |---|---|---|
-| `sensor.mia_stundenplan` (`_timetable`) | `Heute`, `Morgen`, a weekday, `Keine Schule`, `Kein Stundenplan` | `date`, `week` (A/B), `start`, `end`, `count`, `items`, `summary`, `lessons`, `display`, `week_days`, `periods`, `colors`, `no_school` |
+| `sensor.mia_stundenplan` (`_timetable`) | `Heute`, `Morgen`, a weekday, the name of a long break, `Keine Schule`, `Kein Stundenplan` | `date`, `week` (A/B), `start`, `end`, `count`, `items`, `summary`, `next_school_day`, `lessons`, `display`, `week_days`, `periods`, `colors`, `no_school` |
 | `sensor.mia_aktuelle_stunde` (`_current_lesson`) | the subject, `Pause`, `Vor der Schule`, `Schulschluss`, `Keine Schule` | `status`, `number`, `room`, `start`, `end`, `next_subject`, `next_number`, `next_room`, `next_start` |
 
 - `lessons`: the shown day, each with `number`, `subject` (display name), `room`, `teacher`, `start`, `end`, `color` and `state` (`now`, `past` or empty).
 - `week_days`: Monday to Friday of the shown day's week, each with `date`, `weekday`, `label`, `school_day`, `lessons`, `items`, `start`, `end`, `count`.
-- `summary`: one line for a chip, e.g. `Morgen · 6 Std. bis 13:00`.
+- `summary`: one line for a chip, e.g. `Morgen · 6 Std. bis 13:00`, in a long break `Weihnachtsferien · Schule ab Mi 13.1.`.
+- `next_school_day`: only in a long break, the date school starts again; `date`, `lessons` and `display` are empty then.
 - `status` of the current lesson: `lesson`, `break`, `before`, `after` or `none`.
 
 `lessons`, `display`, `week_days`, `periods`, `colors` and `no_school` are not written to the recorder.

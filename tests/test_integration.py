@@ -231,14 +231,15 @@ async def test_workday_sensor_skips_public_holidays(
     state = hass.states.get(TIMETABLE_SENSOR)
     assert state.state == "Mittwoch"
     assert state.attributes["no_school"] == ["2026-12-08"]
-    # Weekends are not asked, and the answers are kept for the day.
-    assert "2026-12-12" not in asked and len(asked) == 20
+    # Weekends are not asked, a week back is, and the answers are kept for the day.
+    assert "2026-12-12" not in asked and "2026-11-30" in asked and "2027-02-04" in asked
+    once = len(asked)
     freezer.move_to("2026-12-07 12:05:00+01:00")
     await entry.runtime_data.async_refresh()
-    assert len(asked) == 20
+    assert len(asked) == once
     freezer.move_to("2026-12-08 07:00:00+01:00")
     await entry.runtime_data.async_refresh()
-    assert len(asked) == 40
+    assert len(asked) > once
     assert hass.states.get(TIMETABLE_SENSOR).state == "Morgen"
 
 
@@ -270,6 +271,48 @@ async def test_workday_sensor_and_calendar_add_up(
     state = hass.states.get(TIMETABLE_SENSOR)
     assert state.state == "Donnerstag"
     assert state.attributes["no_school"] == ["2026-12-08", "2026-12-09"]
+
+
+async def test_long_break_shows_its_name_until_noon_before_school(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    freezer.move_to("2026-12-27 16:00:00+01:00")  # a Sunday in the Christmas holidays
+    asked: list[ServiceCall] = []
+
+    async def get_events(call: ServiceCall) -> dict[str, Any]:
+        asked.append(call)
+        return {
+            "calendar.ferien": {
+                "events": [
+                    {"start": "2026-12-23", "end": "2027-01-13", "summary": "Weihnachtsferien"}
+                ]
+            }
+        }
+
+    hass.services.async_register(
+        "calendar", "get_events", get_events, supports_response=SupportsResponse.ONLY
+    )
+    entry = await _setup(
+        hass, {CONF_TIMETABLE: TIMETABLE, CONF_NO_SCHOOL_CALENDAR: "calendar.ferien"}
+    )
+    state = hass.states.get(TIMETABLE_SENSOR)
+    assert state.state == "Weihnachtsferien"
+    assert state.attributes["summary"] == "Weihnachtsferien · Schule ab Mi 13.1."
+    assert state.attributes["next_school_day"] == "2027-01-13"
+    assert state.attributes["display"] == "" and state.attributes["date"] is None
+    assert not any(day["school_day"] for day in state.attributes["week_days"])
+    assert str(asked[0].data["start_date_time"]).startswith("2026-12-20")  # a week back
+
+    freezer.move_to("2027-01-12 11:59:00+01:00")
+    entry.runtime_data.reset_calendar()
+    await entry.runtime_data.async_refresh()
+    assert hass.states.get(TIMETABLE_SENSOR).state == "Weihnachtsferien"
+    freezer.move_to("2027-01-12 12:00:00+01:00")
+    await entry.runtime_data.async_refresh()
+    state = hass.states.get(TIMETABLE_SENSOR)
+    assert state.state == "Morgen"
+    assert state.attributes["next_school_day"] is None
+    assert state.attributes["date"] == "2027-01-13"
 
 
 async def test_missing_workday_sensor_does_not_break_setup(hass: HomeAssistant) -> None:

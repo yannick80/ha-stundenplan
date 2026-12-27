@@ -147,6 +147,18 @@ def shown_view(now: datetime, timetable: dict[str, Any], day: date | None) -> di
     }
 
 
+def break_view(name: str, first: date) -> dict[str, Any]:
+    """A long break instead of a day: its name and when school starts again."""
+    back = f"Schule ab {WEEKDAY_SHORT[first.weekday()]} {first.day}.{first.month}."
+    return {
+        "label": name,
+        "view": None,
+        "summary": f"{name} · {back}",
+        "display": "",
+        "next_school_day": first.isoformat(),
+    }
+
+
 def week_view(
     now: datetime, timetable: dict[str, Any], day: date | None, no_school: Iterable[date]
 ) -> list[dict[str, Any]]:

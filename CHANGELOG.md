@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-27
+
+### Changed
+
+- Holidays are shown as holidays: with three or more days off in a row the timetable sensor shows the break and when school starts again (`Weihnachtsferien · Schule ab Mi 13.1.`) instead of the first day of school weeks ahead. The name comes from the holiday calendar; without one it is `Schulfrei`. From noon of the last day off the first day of school is shown. A normal weekend and a single day off are as before.
+- The holiday calendar and the Workday sensor are read for the next 60 days (28 before), so the end of the summer holidays is known from their first day, and for the last week.
+
+### Added
+
+- Attribute `next_school_day` of the timetable sensor, set during a long break.
+- The card's day view says when school starts again during a long break.
+
 ## [0.2.0] - 2026-12-27
 
 ### Added

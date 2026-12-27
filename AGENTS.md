@@ -9,7 +9,7 @@ custom_components/stundenplan/
   coordinator.py   once a minute: holiday calendar (30 min cache), Workday sensor (once a day), views
   sensor.py        timetable (shown day + week), current lesson
   timetable.py     pure: parse/export timetable, Stundenplan card import, A/B weeks, colours
-  schedule.py      pure: school days, shown day, holiday dates
+  schedule.py      pure: school days, shown day, long breaks, holiday dates
   view.py          pure: day/week views, current lesson, `display` lines
   frontend/stundenplan-card.js  the dashboard card (plain custom element, no build step)
 docs/
@@ -17,7 +17,7 @@ docs/
   render-preview.sh  headless Chrome → preview.png
 tests/
   test_timetable.py   parsing, gaps, A/B, items, card import, colours, errors, round trip
-  test_schedule.py    school days, shown day, holiday calendar
+  test_schedule.py    school days, shown day, long breaks, holiday calendar
   test_view.py        labels, lesson states, display lines, week view, current lesson
   test_integration.py (Home Assistant) flows, sensors, holiday calendar, Workday sensor, card served, card version
   card.test.mjs       card model, week/day HTML, escaping, colours, config checks, editor

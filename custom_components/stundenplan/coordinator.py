@@ -17,6 +17,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CALENDAR_LOOKAHEAD_DAYS,
+    CALENDAR_LOOKBACK_DAYS,
     CALENDAR_REFRESH,
     CONF_NO_SCHOOL_CALENDAR,
     CONF_TIMETABLE,
@@ -24,8 +25,8 @@ from .const import (
     DOMAIN,
     UPDATE_INTERVAL,
 )
-from .schedule import no_school_dates, shown_day
-from .view import LABEL_NO_TIMETABLE, current_lesson, shown_view, week_view
+from .schedule import break_name, long_break_until, no_school_names, shown_day
+from .view import LABEL_NO_TIMETABLE, break_view, current_lesson, shown_view, week_view
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -59,7 +60,7 @@ class StundenplanCoordinator(DataUpdateCoordinator[StundenplanData]):
             update_interval=UPDATE_INTERVAL,
             always_update=False,
         )
-        self._calendar_days: set[date] = set()
+        self._calendar_days: dict[date, str] = {}  # day → name of its event
         self._calendar_fetched: datetime | None = None
         self._calendar_warned = False
         self._holidays: set[date] = set()
@@ -72,7 +73,7 @@ class StundenplanCoordinator(DataUpdateCoordinator[StundenplanData]):
 
     @property
     def _no_school(self) -> set[date]:
-        return self._calendar_days | self._holidays
+        return set(self._calendar_days) | self._holidays
 
     def reset_calendar(self) -> None:
         self._calendar_fetched = None
@@ -101,9 +102,17 @@ class StundenplanCoordinator(DataUpdateCoordinator[StundenplanData]):
                 no_school=no_school,
             )
         day = shown_day(now, timetable, self._no_school)
+        # a long break is shown as such, until noon of its last day
+        back = long_break_until(now, timetable, self._no_school)
+        if back:
+            # the week shown with it: this one, at the weekend the coming one
+            day = today + timedelta(days=7 - today.weekday()) if today.weekday() >= 5 else today
+            shown = break_view(break_name(back, self._calendar_days), back)
+        else:
+            shown = shown_view(now, timetable, day)
         return StundenplanData(
             has_timetable=True,
-            shown=shown_view(now, timetable, day),
+            shown=shown,
             week=week_view(now, timetable, day, self._no_school),
             current=current_lesson(now, timetable, self._no_school),
             periods=list(timetable.get("periods", [])),
@@ -115,7 +124,7 @@ class StundenplanCoordinator(DataUpdateCoordinator[StundenplanData]):
         """Read the holiday calendar every 30 minutes; keep the last result on errors."""
         calendar = self.config_entry.options.get(CONF_NO_SCHOOL_CALENDAR)
         if not calendar:
-            self._calendar_days = set()
+            self._calendar_days = {}
             return
         if self._calendar_fetched and now - self._calendar_fetched < CALENDAR_REFRESH:
             return
@@ -126,7 +135,7 @@ class StundenplanCoordinator(DataUpdateCoordinator[StundenplanData]):
                 "get_events",
                 {
                     "entity_id": calendar,
-                    "start_date_time": start.isoformat(),
+                    "start_date_time": (start - timedelta(days=CALENDAR_LOOKBACK_DAYS)).isoformat(),
                     "end_date_time": (start + timedelta(days=CALENDAR_LOOKAHEAD_DAYS)).isoformat(),
                 },
                 blocking=True,
@@ -139,12 +148,12 @@ class StundenplanCoordinator(DataUpdateCoordinator[StundenplanData]):
                 self._calendar_warned = True
             return
         events = (result or {}).get(calendar, {}).get("events", [])
-        self._calendar_days = no_school_dates(events)
+        self._calendar_days = no_school_names(events)
         self._calendar_fetched = now
         self._calendar_warned = False
 
     async def _async_refresh_holidays(self, today: date) -> None:
-        """Ask the workday sensor once a day which coming weekdays are no workdays."""
+        """Ask the workday sensor once a day which weekdays around today are no workdays."""
         sensor = self.config_entry.options.get(CONF_WORKDAY_SENSOR)
         if not sensor:
             self._holidays = set()
@@ -153,7 +162,7 @@ class StundenplanCoordinator(DataUpdateCoordinator[StundenplanData]):
             return
         holidays: set[date] = set()
         try:
-            for offset in range(CALENDAR_LOOKAHEAD_DAYS):
+            for offset in range(-CALENDAR_LOOKBACK_DAYS, CALENDAR_LOOKAHEAD_DAYS):
                 day = today + timedelta(days=offset)
                 if day.weekday() >= 5:
                     continue

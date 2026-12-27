@@ -12,7 +12,7 @@
 (function () {
 "use strict";
 
-const VERSION = "0.2.0";
+const VERSION = "0.3.0";
 const VIEWS = ["week", "day"];
 
 const DEFAULTS = {
@@ -245,7 +245,8 @@ function dayHtml(m, t) {
   const head = `<div class="dayhead"><span class="lbl">${esc(m.label)}</span>${
     m.shownDate ? `<span class="dt">${esc(shortDate(m.shownDate))}</span>` : ""
   }</div>`;
-  if (!lessons.some((l) => l.subject)) return `${head}<div class="hint">${esc(t.no_lessons)}</div>`;
+  // a long break has no shown day: its summary says when school starts again
+  if (!lessons.some((l) => l.subject)) return `${head}<div class="hint">${esc(!m.shownDate && m.summary ? m.summary : t.no_lessons)}</div>`;
   const rows = lessons
     .map((l) => {
       const cls = ["row"];
