@@ -4,7 +4,7 @@ A Home Assistant integration that keeps **each child's timetable in one place** 
 
 ![The card: week view and day view, light and dark](docs/preview.png)
 
-> Status: **0.1.0, in development.** Not yet tested in a real Home Assistant.
+> Status: **0.1.0, first release.** Tests run against Home Assistant's test environment; little experience in a real one yet.
 
 ## What you get
 

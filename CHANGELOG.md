@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-27
+
+First release.
+
 ### Added
 
 - One entry per child with an own timetable as YAML: lesson times, A/B weeks, rooms, teachers, things to take along, display names and colours per subject. The YAML of a manual Stundenplan card can be pasted.
