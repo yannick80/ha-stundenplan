@@ -1,0 +1,60 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Kind hinzufügen",
+        "description": "Ein Eintrag pro Kind. Der Name wird Teil der Entitäts-IDs, z. B. sensor.mia_stundenplan.",
+        "data": {
+          "name": "Name"
+        }
+      },
+      "timetable": {
+        "title": "Stundenplan",
+        "description": "Füge den Stundenplan als YAML ein, oder das YAML einer manuellen Stundenplan Card (`rows` / `rows_b`). Leer lassen, um ihn später einzutragen.\n\n`periods` sind die Stundenzeiten, `week_a` (und `week_b` bei A/B-Wochen) die Fächer pro Wochentag, `items` was pro Fach mitzunehmen ist, `subjects` Anzeigenamen für Abkürzungen, `colors` eine Farbe pro Fach.\n\n```yaml\nperiods:\n  - 07:55-08:40\n  - 08:45-09:30\nweek_a:\n  mo: [Deutsch, Mathe, Sport]\n  di:\n    - Mathe\n    - subject: Englisch\n      room: B202\nitems:\n  Sport: Turnbeutel\ncolors:\n  Mathe: \"#1e88e5\"\n```",
+        "data": {
+          "no_school_calendar": "Ferienkalender",
+          "timetable_yaml": "Stundenplan (YAML)"
+        },
+        "data_description": {
+          "no_school_calendar": "Optional. Ganztägige Termine in diesem Kalender sind schulfreie Tage."
+        }
+      }
+    },
+    "error": {
+      "name_required": "Gib einen Namen ein.",
+      "invalid_timetable": "Der Stundenplan kann nicht gelesen werden: {error}"
+    },
+    "abort": {
+      "already_configured": "Dieses Kind ist schon eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Stundenplan",
+        "description": "Füge den Stundenplan als YAML ein, oder das YAML einer manuellen Stundenplan Card (`rows` / `rows_b`). Leer lassen, um ihn später einzutragen.\n\n`periods` sind die Stundenzeiten, `week_a` (und `week_b` bei A/B-Wochen) die Fächer pro Wochentag, `items` was pro Fach mitzunehmen ist, `subjects` Anzeigenamen für Abkürzungen, `colors` eine Farbe pro Fach.\n\n```yaml\nperiods:\n  - 07:55-08:40\n  - 08:45-09:30\nweek_a:\n  mo: [Deutsch, Mathe, Sport]\n  di:\n    - Mathe\n    - subject: Englisch\n      room: B202\nitems:\n  Sport: Turnbeutel\ncolors:\n  Mathe: \"#1e88e5\"\n```",
+        "data": {
+          "no_school_calendar": "Ferienkalender",
+          "timetable_yaml": "Stundenplan (YAML)"
+        },
+        "data_description": {
+          "no_school_calendar": "Optional. Ganztägige Termine in diesem Kalender sind schulfreie Tage."
+        }
+      }
+    },
+    "error": {
+      "name_required": "Gib einen Namen ein.",
+      "invalid_timetable": "Der Stundenplan kann nicht gelesen werden: {error}"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "timetable": {
+        "name": "Stundenplan"
+      },
+      "current_lesson": {
+        "name": "Aktuelle Stunde"
+      }
+    }
+  }
+}

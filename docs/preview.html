@@ -1,0 +1,87 @@
+<!doctype html>
+<!-- Renders the README preview: the real card from custom_components/stundenplan/frontend/
+     with mocked ha-card / ha-icon and a mocked sensor state. Not Home Assistant itself.
+     Monday, 7 December 2026, during the 2nd lesson.
+
+     Regenerate the image from the repo root:  sh docs/render-preview.sh -->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { margin: 0; font-family: Roboto, -apple-system, "Segoe UI", sans-serif; display: flex; align-items: flex-start; }
+  .theme { flex: none; padding: 16px; align-self: stretch; }
+  .theme stundenplan-card { display: block; margin-bottom: 16px; }
+  .wide { width: 560px; }
+  .phone { width: 340px; }
+  .light { background: #f2f2f2; --card-background-color: #fff; --ha-card-border-color: #e0e0e0;
+    --primary-text-color: #212121; --secondary-text-color: #727272; --divider-color: #e0e0e0; --primary-color: #03a9f4; }
+  .dark { background: #111; --card-background-color: #1c1c1c; --ha-card-border-color: #2c2c2c;
+    --primary-text-color: #e1e1e1; --secondary-text-color: #9b9b9b; --divider-color: #2c2c2c; --primary-color: #03a9f4; }
+</style>
+</head>
+<body>
+<script type="module">
+  import * as mdi from "https://cdn.jsdelivr.net/npm/@mdi/js@7.4.47/mdi.js";
+  const toKey = (name) => "mdi" + name.replace("mdi:", "").split("-").map((p) => p[0].toUpperCase() + p.slice(1)).join("");
+  customElements.define("ha-card", class extends HTMLElement {
+    constructor() {
+      super();
+      this.attachShadow({ mode: "open" }).innerHTML =
+        `<style>:host{display:block;background:var(--card-background-color);border:1px solid var(--ha-card-border-color);border-radius:12px}</style><slot></slot>`;
+    }
+  });
+  customElements.define("ha-icon", class extends HTMLElement {
+    static get observedAttributes() { return ["icon"]; }
+    attributeChangedCallback() {
+      this.style.display = "inline-flex";
+      const s = "var(--mdc-icon-size, 24px)";
+      this.innerHTML = `<svg viewBox="0 0 24 24" style="width:${s};height:${s};display:block;fill:currentColor"><path d="${mdi[toKey(this.getAttribute("icon"))] || ""}"/></svg>`;
+    }
+  });
+  await import("../custom_components/stundenplan/frontend/stundenplan-card.js");
+
+  const periods = [["07:55","08:40"],["08:45","09:30"],["09:50","10:35"],["10:40","11:25"],["11:40","12:25"],["12:30","13:15"]]
+    .map(([start, end]) => ({ start, end }));
+  const colors = { Deutsch: "#e53935", Mathe: "#1e88e5", Englisch: "#8e24aa", Sport: "#43a047", Musik: "#fb8c00",
+    Kunst: "#f4511e", Sachunterricht: "#00897b", Religion: "#6d4c41" };
+  const rooms = { Sport: "Halle", Musik: "M1", Kunst: "K2" };
+  const plan = {
+    Mo: ["Deutsch", "Deutsch", "Mathe", "Sport", "Sport"],
+    Di: ["Mathe", "Englisch", "Sachunterricht", "Musik", "Deutsch", "Religion"],
+    Mi: ["Deutsch", "Mathe", "Kunst", "Kunst"],
+    Do: ["Englisch", "Mathe", "", "Sachunterricht", "Deutsch"],
+    Fr: ["Mathe", "Deutsch", "Religion", "Musik"],
+  };
+  const NOW = { day: "Mo", lesson: 2 };
+  const lessons = (wd) => plan[wd].map((s, i) => ({
+    number: i + 1, subject: s, room: s ? rooms[s] || "" : "", teacher: "", start: periods[i].start, end: periods[i].end,
+    color: colors[s] || "",
+    state: wd !== NOW.day ? "" : i + 1 < NOW.lesson ? "past" : i + 1 === NOW.lesson ? "now" : "",
+  }));
+  const dates = { Mo: "2026-12-07", Di: "2026-12-08", Mi: "2026-12-09", Do: "2026-12-10", Fr: "2026-12-11" };
+  const state = {
+    state: "Heute",
+    attributes: {
+      friendly_name: "Lena Stundenplan", date: "2026-12-07", week: "", items: "Turnbeutel",
+      summary: "Heute · 5 Std. bis 12:25", display: "", periods, colors,
+      lessons: lessons("Mo"),
+      week_days: Object.keys(plan).map((wd) => ({ date: dates[wd], weekday: wd, label: wd, school_day: true,
+        lessons: lessons(wd), items: [], count: plan[wd].filter(Boolean).length })),
+    },
+  };
+  const hass = { language: "de", states: { "sensor.lena_stundenplan": state } };
+  for (const theme of ["light", "dark"]) {
+    const col = document.createElement("div");
+    col.className = `theme ${theme}`;
+    for (const [cls, cfg] of [["wide", {}], ["phone", { view: "day" }]]) {
+      const card = document.createElement("stundenplan-card");
+      card.className = cls;
+      card.setConfig({ entity: "sensor.lena_stundenplan", ...cfg });
+      card.hass = hass;
+      col.appendChild(card);
+    }
+    document.body.appendChild(col);
+  }
+</script>
+</body>
+</html>

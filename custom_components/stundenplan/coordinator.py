@@ -1,0 +1,132 @@
+"""Coordinator: builds the views of one child's timetable, once a minute."""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta
+from typing import Any
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.util import dt as dt_util
+
+from .const import (
+    CALENDAR_LOOKAHEAD_DAYS,
+    CALENDAR_REFRESH,
+    CONF_NO_SCHOOL_CALENDAR,
+    CONF_TIMETABLE,
+    DOMAIN,
+    UPDATE_INTERVAL,
+)
+from .schedule import no_school_dates, shown_day
+from .view import LABEL_NO_TIMETABLE, current_lesson, shown_view, week_view
+
+_LOGGER = logging.getLogger(__name__)
+
+type StundenplanConfigEntry = ConfigEntry[StundenplanCoordinator]
+
+
+@dataclass
+class StundenplanData:
+    """Everything the sensors expose; built in one go so they never disagree."""
+
+    has_timetable: bool
+    shown: dict[str, Any]
+    week: list[dict[str, Any]]
+    current: dict[str, Any]
+    periods: list[dict[str, str] | None]
+    colors: dict[str, str]
+    no_school: list[str] = field(default_factory=list)
+
+
+class StundenplanCoordinator(DataUpdateCoordinator[StundenplanData]):
+    """Timetable plus holiday calendar for one child; no network access."""
+
+    config_entry: StundenplanConfigEntry
+
+    def __init__(self, hass: HomeAssistant, entry: StundenplanConfigEntry) -> None:
+        super().__init__(
+            hass,
+            _LOGGER,
+            config_entry=entry,
+            name=f"{DOMAIN} {entry.title}",
+            update_interval=UPDATE_INTERVAL,
+            always_update=False,
+        )
+        self._no_school: set[date] = set()
+        self._calendar_fetched: datetime | None = None
+        self._calendar_warned = False
+
+    @property
+    def timetable(self) -> dict[str, Any] | None:
+        return self.config_entry.options.get(CONF_TIMETABLE)
+
+    def reset_calendar(self) -> None:
+        self._calendar_fetched = None
+
+    async def _async_update_data(self) -> StundenplanData:
+        now = dt_util.now()
+        today = now.date()
+        await self._async_refresh_calendar(now)
+        timetable = self.timetable
+        no_school = sorted(d.isoformat() for d in self._no_school if d >= today)
+        if not timetable:
+            return StundenplanData(
+                has_timetable=False,
+                shown={
+                    "label": LABEL_NO_TIMETABLE,
+                    "view": None,
+                    "summary": LABEL_NO_TIMETABLE,
+                    "display": "",
+                },
+                week=[],
+                current=current_lesson(now, {}, self._no_school),
+                periods=[],
+                colors={},
+                no_school=no_school,
+            )
+        day = shown_day(now, timetable, self._no_school)
+        return StundenplanData(
+            has_timetable=True,
+            shown=shown_view(now, timetable, day),
+            week=week_view(now, timetable, day, self._no_school),
+            current=current_lesson(now, timetable, self._no_school),
+            periods=list(timetable.get("periods", [])),
+            colors=dict(timetable.get("colors", {})),
+            no_school=no_school,
+        )
+
+    async def _async_refresh_calendar(self, now: datetime) -> None:
+        """Read the holiday calendar every 30 minutes; keep the last result on errors."""
+        calendar = self.config_entry.options.get(CONF_NO_SCHOOL_CALENDAR)
+        if not calendar:
+            self._no_school = set()
+            return
+        if self._calendar_fetched and now - self._calendar_fetched < CALENDAR_REFRESH:
+            return
+        start = dt_util.start_of_local_day(now)
+        try:
+            result = await self.hass.services.async_call(
+                "calendar",
+                "get_events",
+                {
+                    "entity_id": calendar,
+                    "start_date_time": start.isoformat(),
+                    "end_date_time": (start + timedelta(days=CALENDAR_LOOKAHEAD_DAYS)).isoformat(),
+                },
+                blocking=True,
+                return_response=True,
+            )
+        except HomeAssistantError as err:
+            # Tried again next minute (e.g. the calendar is still loading); warn once.
+            if not self._calendar_warned:
+                _LOGGER.warning("Holiday calendar %s could not be read: %s", calendar, err)
+                self._calendar_warned = True
+            return
+        events = (result or {}).get(calendar, {}).get("events", [])
+        self._no_school = no_school_dates(events)
+        self._calendar_fetched = now
+        self._calendar_warned = False
