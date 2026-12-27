@@ -7,6 +7,8 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any
 
+import voluptuous as vol
+
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
@@ -18,6 +20,7 @@ from .const import (
     CALENDAR_REFRESH,
     CONF_NO_SCHOOL_CALENDAR,
     CONF_TIMETABLE,
+    CONF_WORKDAY_SENSOR,
     DOMAIN,
     UPDATE_INTERVAL,
 )
@@ -43,7 +46,7 @@ class StundenplanData:
 
 
 class StundenplanCoordinator(DataUpdateCoordinator[StundenplanData]):
-    """Timetable plus holiday calendar for one child; no network access."""
+    """Timetable, holiday calendar and workday sensor for one child; no network access."""
 
     config_entry: StundenplanConfigEntry
 
@@ -56,21 +59,30 @@ class StundenplanCoordinator(DataUpdateCoordinator[StundenplanData]):
             update_interval=UPDATE_INTERVAL,
             always_update=False,
         )
-        self._no_school: set[date] = set()
+        self._calendar_days: set[date] = set()
         self._calendar_fetched: datetime | None = None
         self._calendar_warned = False
+        self._holidays: set[date] = set()
+        self._holidays_fetched: date | None = None
+        self._holidays_warned = False
 
     @property
     def timetable(self) -> dict[str, Any] | None:
         return self.config_entry.options.get(CONF_TIMETABLE)
 
+    @property
+    def _no_school(self) -> set[date]:
+        return self._calendar_days | self._holidays
+
     def reset_calendar(self) -> None:
         self._calendar_fetched = None
+        self._holidays_fetched = None
 
     async def _async_update_data(self) -> StundenplanData:
         now = dt_util.now()
         today = now.date()
         await self._async_refresh_calendar(now)
+        await self._async_refresh_holidays(today)
         timetable = self.timetable
         no_school = sorted(d.isoformat() for d in self._no_school if d >= today)
         if not timetable:
@@ -103,7 +115,7 @@ class StundenplanCoordinator(DataUpdateCoordinator[StundenplanData]):
         """Read the holiday calendar every 30 minutes; keep the last result on errors."""
         calendar = self.config_entry.options.get(CONF_NO_SCHOOL_CALENDAR)
         if not calendar:
-            self._no_school = set()
+            self._calendar_days = set()
             return
         if self._calendar_fetched and now - self._calendar_fetched < CALENDAR_REFRESH:
             return
@@ -127,6 +139,42 @@ class StundenplanCoordinator(DataUpdateCoordinator[StundenplanData]):
                 self._calendar_warned = True
             return
         events = (result or {}).get(calendar, {}).get("events", [])
-        self._no_school = no_school_dates(events)
+        self._calendar_days = no_school_dates(events)
         self._calendar_fetched = now
         self._calendar_warned = False
+
+    async def _async_refresh_holidays(self, today: date) -> None:
+        """Ask the workday sensor once a day which coming weekdays are no workdays."""
+        sensor = self.config_entry.options.get(CONF_WORKDAY_SENSOR)
+        if not sensor:
+            self._holidays = set()
+            return
+        if self._holidays_fetched == today:
+            return
+        holidays: set[date] = set()
+        try:
+            for offset in range(CALENDAR_LOOKAHEAD_DAYS):
+                day = today + timedelta(days=offset)
+                if day.weekday() >= 5:
+                    continue
+                result = await self.hass.services.async_call(
+                    "workday",
+                    "check_date",
+                    {"entity_id": sensor, "check_date": day},
+                    blocking=True,
+                    return_response=True,
+                )
+                answer = (result or {}).get(sensor)
+                if not isinstance(answer, dict) or "workday" not in answer:
+                    raise HomeAssistantError("no answer")
+                if not answer["workday"]:
+                    holidays.add(day)
+        except (HomeAssistantError, vol.Invalid) as err:
+            # Tried again next minute (e.g. the sensor is still loading); warn once.
+            if not self._holidays_warned:
+                _LOGGER.warning("Workday sensor %s could not be read: %s", sensor, err)
+                self._holidays_warned = True
+            return
+        self._holidays = holidays
+        self._holidays_fetched = today
+        self._holidays_warned = False

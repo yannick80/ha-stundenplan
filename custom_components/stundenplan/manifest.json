@@ -1,7 +1,7 @@
 {
   "domain": "stundenplan",
   "name": "Stundenplan",
-  "after_dependencies": ["calendar", "frontend", "http"],
+  "after_dependencies": ["calendar", "frontend", "http", "workday"],
   "codeowners": ["@yannick80"],
   "config_flow": true,
   "documentation": "https://github.com/yannick80/ha-stundenplan",
@@ -10,5 +10,5 @@
   "issue_tracker": "https://github.com/yannick80/ha-stundenplan/issues",
   "loggers": ["custom_components.stundenplan"],
   "requirements": [],
-  "version": "0.1.0"
+  "version": "0.2.0"
 }

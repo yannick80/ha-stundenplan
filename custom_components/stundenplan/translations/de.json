@@ -13,10 +13,12 @@
         "description": "Füge den Stundenplan als YAML ein, oder das YAML einer manuellen Stundenplan Card (`rows` / `rows_b`). Leer lassen, um ihn später einzutragen.\n\n`periods` sind die Stundenzeiten, `week_a` (und `week_b` bei A/B-Wochen) die Fächer pro Wochentag, `items` was pro Fach mitzunehmen ist, `subjects` Anzeigenamen für Abkürzungen, `colors` eine Farbe pro Fach.\n\n```yaml\nperiods:\n  - 07:55-08:40\n  - 08:45-09:30\nweek_a:\n  mo: [Deutsch, Mathe, Sport]\n  di:\n    - Mathe\n    - subject: Englisch\n      room: B202\nitems:\n  Sport: Turnbeutel\ncolors:\n  Mathe: \"#1e88e5\"\n```",
         "data": {
           "no_school_calendar": "Ferienkalender",
+          "workday_sensor": "Workday-Sensor",
           "timetable_yaml": "Stundenplan (YAML)"
         },
         "data_description": {
-          "no_school_calendar": "Optional. Ganztägige Termine in diesem Kalender sind schulfreie Tage."
+          "no_school_calendar": "Optional. Ganztägige Termine in diesem Kalender sind schulfreie Tage.",
+          "workday_sensor": "Optional. Ein Sensor der Integration „Arbeitstag“ (Workday): Wochentage, die er nicht als Arbeitstag zählt (Feiertage), sind schulfreie Tage."
         }
       }
     },
@@ -35,10 +37,12 @@
         "description": "Füge den Stundenplan als YAML ein, oder das YAML einer manuellen Stundenplan Card (`rows` / `rows_b`). Leer lassen, um ihn später einzutragen.\n\n`periods` sind die Stundenzeiten, `week_a` (und `week_b` bei A/B-Wochen) die Fächer pro Wochentag, `items` was pro Fach mitzunehmen ist, `subjects` Anzeigenamen für Abkürzungen, `colors` eine Farbe pro Fach.\n\n```yaml\nperiods:\n  - 07:55-08:40\n  - 08:45-09:30\nweek_a:\n  mo: [Deutsch, Mathe, Sport]\n  di:\n    - Mathe\n    - subject: Englisch\n      room: B202\nitems:\n  Sport: Turnbeutel\ncolors:\n  Mathe: \"#1e88e5\"\n```",
         "data": {
           "no_school_calendar": "Ferienkalender",
+          "workday_sensor": "Workday-Sensor",
           "timetable_yaml": "Stundenplan (YAML)"
         },
         "data_description": {
-          "no_school_calendar": "Optional. Ganztägige Termine in diesem Kalender sind schulfreie Tage."
+          "no_school_calendar": "Optional. Ganztägige Termine in diesem Kalender sind schulfreie Tage.",
+          "workday_sensor": "Optional. Ein Sensor der Integration „Arbeitstag“ (Workday): Wochentage, die er nicht als Arbeitstag zählt (Feiertage), sind schulfreie Tage."
         }
       }
     },

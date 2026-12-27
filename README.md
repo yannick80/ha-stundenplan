@@ -4,13 +4,13 @@ A Home Assistant integration that keeps **each child's timetable in one place** 
 
 ![The card: week view and day view, light and dark](docs/preview.png)
 
-> Status: **0.1.0, first release.** Tests run against Home Assistant's test environment; little experience in a real one yet.
+> Status: **0.2.0.** Tests run against Home Assistant's test environment; little experience in a real one yet.
 
 ## What you get
 
 - **One entry per child.** The timetable is maintained as YAML under **Configure**, with lesson times, A/B weeks (by calendar week), rooms, teachers, things to take along, display names for abbreviations and a colour per subject.
 - **The YAML of a manual [Stundenplan card](https://github.com/fabel-smith/stundenplan-card)** (`rows` / `rows_b`, `subject_aliases`) can be pasted as is.
-- **The shown day switches by itself:** today until the last lesson ends, then the next school day. Weekends and the days of an optional **holiday calendar** (all-day events) are skipped.
+- **The shown day switches by itself:** today until the last lesson ends, then the next school day. Weekends, the days of an optional **holiday calendar** (all-day events) and the public holidays of an optional **Workday sensor** are skipped.
 - **The current lesson** as its own sensor: subject, break, before or after school, and the next lesson.
 - **A dashboard card** (week or day), shipped and loaded by the integration: no resource to add.
 - **Lines for ESPHome** in a `display` attribute, so a display only splits text and never parses JSON.
@@ -27,7 +27,9 @@ In HACS, add `https://github.com/yannick80/ha-stundenplan` as a custom repositor
 
 1. **Settings** > **Devices & services** > **Add integration** > **Stundenplan**.
 2. Enter the child's **name**. It becomes part of the entity IDs.
-3. Optionally pick a **holiday calendar** and paste the **timetable**. Both can be changed later under **Configure**.
+3. Optionally pick a **holiday calendar** and a **Workday sensor**, and paste the **timetable**. All three can be changed later under **Configure**.
+
+The holiday calendar is any calendar whose all-day events are the school holidays. The Workday sensor comes from Home Assistant's [Workday](https://www.home-assistant.io/integrations/workday/) integration: every weekday it does not count as a workday, such as a public holiday, is a day without school. Both add up, so the calendar only needs the school holidays.
 
 Repeat for every child.
 

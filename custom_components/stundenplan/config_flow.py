@@ -12,11 +12,20 @@ from homeassistant.const import CONF_NAME
 from homeassistant.core import callback
 from homeassistant.helpers import selector
 
-from .const import CONF_NO_SCHOOL_CALENDAR, CONF_TIMETABLE, CONF_TIMETABLE_YAML, DOMAIN
+from .const import (
+    CONF_NO_SCHOOL_CALENDAR,
+    CONF_TIMETABLE,
+    CONF_TIMETABLE_YAML,
+    CONF_WORKDAY_SENSOR,
+    DOMAIN,
+)
 from .timetable import TimetableError, export_timetable, parse_timetable
 
 _MULTILINE = selector.TextSelector(selector.TextSelectorConfig(multiline=True))
 _CALENDAR = selector.EntitySelector(selector.EntitySelectorConfig(domain="calendar"))
+_WORKDAY = selector.EntitySelector(
+    selector.EntitySelectorConfig(domain="binary_sensor", integration="workday")
+)
 
 
 def _suggested(value: Any) -> dict[str, Any]:
@@ -45,10 +54,11 @@ def timetable_to_yaml(timetable: dict[str, Any] | None) -> str:
     )
 
 
-def _schema(calendar: str | None, text: str) -> vol.Schema:
+def _schema(calendar: str | None, workday: str | None, text: str) -> vol.Schema:
     return vol.Schema(
         {
             vol.Optional(CONF_NO_SCHOOL_CALENDAR, description=_suggested(calendar)): _CALENDAR,
+            vol.Optional(CONF_WORKDAY_SENSOR, description=_suggested(workday)): _WORKDAY,
             vol.Optional(CONF_TIMETABLE_YAML, description=_suggested(text)): _MULTILINE,
         }
     )
@@ -59,8 +69,9 @@ def _options(user_input: dict[str, Any]) -> tuple[dict[str, Any] | None, str | N
     if error:
         return None, error
     options: dict[str, Any] = {}
-    if user_input.get(CONF_NO_SCHOOL_CALENDAR):
-        options[CONF_NO_SCHOOL_CALENDAR] = user_input[CONF_NO_SCHOOL_CALENDAR]
+    for key in (CONF_NO_SCHOOL_CALENDAR, CONF_WORKDAY_SENSOR):
+        if user_input.get(key):
+            options[key] = user_input[key]
     if timetable:
         options[CONF_TIMETABLE] = timetable
     return options, None
@@ -107,6 +118,7 @@ class StundenplanConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id="timetable",
             data_schema=_schema(
                 (user_input or {}).get(CONF_NO_SCHOOL_CALENDAR),
+                (user_input or {}).get(CONF_WORKDAY_SENSOR),
                 (user_input or {}).get(CONF_TIMETABLE_YAML, ""),
             ),
             errors=errors,
@@ -120,13 +132,14 @@ class StundenplanConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class StundenplanOptionsFlow(OptionsFlow):
-    """Change the holiday calendar or the timetable of a child."""
+    """Change the holiday calendar, the workday sensor or the timetable of a child."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         current = self.config_entry.options
         errors: dict[str, str] = {}
         placeholders = {"error": ""}
         calendar = current.get(CONF_NO_SCHOOL_CALENDAR)
+        workday = current.get(CONF_WORKDAY_SENSOR)
         text = timetable_to_yaml(current.get(CONF_TIMETABLE))
         if user_input is not None:
             options, error = _options(user_input)
@@ -135,10 +148,11 @@ class StundenplanOptionsFlow(OptionsFlow):
             errors[CONF_TIMETABLE_YAML] = "invalid_timetable"
             placeholders["error"] = error
             calendar = user_input.get(CONF_NO_SCHOOL_CALENDAR)
+            workday = user_input.get(CONF_WORKDAY_SENSOR)
             text = user_input.get(CONF_TIMETABLE_YAML, "")
         return self.async_show_form(
             step_id="init",
-            data_schema=_schema(calendar, text),
+            data_schema=_schema(calendar, workday, text),
             errors=errors,
             description_placeholders=placeholders,
         )
