@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-27
+
+### Added
+
+- Optional Workday sensor: weekdays it does not count as workdays, such as public holidays, are days without school. It adds to the holiday calendar and is asked once a day for the next four weeks.
+
 ## [0.1.0] - 2026-12-27
 
 First release.

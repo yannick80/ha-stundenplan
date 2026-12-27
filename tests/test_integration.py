@@ -20,6 +20,7 @@ from custom_components.stundenplan.const import (
     CONF_NO_SCHOOL_CALENDAR,
     CONF_TIMETABLE,
     CONF_TIMETABLE_YAML,
+    CONF_WORKDAY_SENSOR,
     DOMAIN,
 )
 from custom_components.stundenplan.timetable import parse_timetable
@@ -207,6 +208,93 @@ async def test_options_flow_edits_timetable_and_calendar(hass: HomeAssistant) ->
     await hass.async_block_till_done()
     assert entry.options == {}
     assert hass.states.get(TIMETABLE_SENSOR).state == "Kein Stundenplan"
+
+
+async def test_workday_sensor_skips_public_holidays(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    freezer.move_to("2026-12-07 12:00:00+01:00")  # Monday after school
+    asked: list[str] = []
+
+    async def check_date(call: ServiceCall) -> dict[str, Any]:
+        day = call.data["check_date"]
+        asked.append(str(day))
+        return {"binary_sensor.workday": {"workday": str(day) != "2026-12-08"}}
+
+    hass.services.async_register(
+        "workday", "check_date", check_date, supports_response=SupportsResponse.ONLY
+    )
+    entry = await _setup(
+        hass, {CONF_TIMETABLE: TIMETABLE, CONF_WORKDAY_SENSOR: "binary_sensor.workday"}
+    )
+
+    state = hass.states.get(TIMETABLE_SENSOR)
+    assert state.state == "Mittwoch"
+    assert state.attributes["no_school"] == ["2026-12-08"]
+    # Weekends are not asked, and the answers are kept for the day.
+    assert "2026-12-12" not in asked and len(asked) == 20
+    freezer.move_to("2026-12-07 12:05:00+01:00")
+    await entry.runtime_data.async_refresh()
+    assert len(asked) == 20
+    freezer.move_to("2026-12-08 07:00:00+01:00")
+    await entry.runtime_data.async_refresh()
+    assert len(asked) == 40
+    assert hass.states.get(TIMETABLE_SENSOR).state == "Morgen"
+
+
+async def test_workday_sensor_and_calendar_add_up(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    freezer.move_to("2026-12-07 12:00:00+01:00")
+
+    async def get_events(call: ServiceCall) -> dict[str, Any]:
+        return {"calendar.ferien": {"events": [{"start": "2026-12-08", "end": "2026-12-09"}]}}
+
+    async def check_date(call: ServiceCall) -> dict[str, Any]:
+        return {"binary_sensor.workday": {"workday": str(call.data["check_date"]) != "2026-12-09"}}
+
+    hass.services.async_register(
+        "calendar", "get_events", get_events, supports_response=SupportsResponse.ONLY
+    )
+    hass.services.async_register(
+        "workday", "check_date", check_date, supports_response=SupportsResponse.ONLY
+    )
+    await _setup(
+        hass,
+        {
+            CONF_TIMETABLE: TIMETABLE,
+            CONF_NO_SCHOOL_CALENDAR: "calendar.ferien",
+            CONF_WORKDAY_SENSOR: "binary_sensor.workday",
+        },
+    )
+    state = hass.states.get(TIMETABLE_SENSOR)
+    assert state.state == "Donnerstag"
+    assert state.attributes["no_school"] == ["2026-12-08", "2026-12-09"]
+
+
+async def test_missing_workday_sensor_does_not_break_setup(hass: HomeAssistant) -> None:
+    entry = await _setup(
+        hass, {CONF_TIMETABLE: TIMETABLE, CONF_WORKDAY_SENSOR: "binary_sensor.missing"}
+    )
+    assert entry.state is ConfigEntryState.LOADED
+    assert hass.states.get(TIMETABLE_SENSOR).attributes["no_school"] == []
+
+
+async def test_options_flow_keeps_workday_sensor(hass: HomeAssistant) -> None:
+    entry = await _setup(hass, {CONF_TIMETABLE: TIMETABLE})
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {CONF_TIMETABLE_YAML: "days: {mo: [Kunst]}", CONF_WORKDAY_SENSOR: "binary_sensor.workday"},
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options[CONF_WORKDAY_SENSOR] == "binary_sensor.workday"
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    suggested = {
+        str(key): (key.description or {}).get("suggested_value")
+        for key in result["data_schema"].schema
+    }
+    assert suggested[CONF_WORKDAY_SENSOR] == "binary_sensor.workday"
 
 
 async def test_card_is_served_and_loaded(hass: HomeAssistant, hass_client) -> None:

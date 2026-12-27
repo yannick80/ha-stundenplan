@@ -13,10 +13,12 @@
         "description": "Paste the timetable as YAML, or the YAML of a manual Stundenplan card (`rows` / `rows_b`). Leave it empty to add it later.\n\n`periods` are the lesson times, `week_a` (and `week_b` for A/B weeks) the subjects per weekday, `items` what to take along per subject, `subjects` display names for abbreviations, `colors` a colour per subject.\n\n```yaml\nperiods:\n  - 07:55-08:40\n  - 08:45-09:30\nweek_a:\n  mo: [Deutsch, Mathe, Sport]\n  di:\n    - Mathe\n    - subject: Englisch\n      room: B202\nitems:\n  Sport: Turnbeutel\ncolors:\n  Mathe: \"#1e88e5\"\n```",
         "data": {
           "no_school_calendar": "Holiday calendar",
+          "workday_sensor": "Workday sensor",
           "timetable_yaml": "Timetable (YAML)"
         },
         "data_description": {
-          "no_school_calendar": "Optional. All-day events in this calendar are days without school."
+          "no_school_calendar": "Optional. All-day events in this calendar are days without school.",
+          "workday_sensor": "Optional. A sensor of the Workday integration: weekdays it does not count as workdays (public holidays) are days without school."
         }
       }
     },
@@ -35,10 +37,12 @@
         "description": "Paste the timetable as YAML, or the YAML of a manual Stundenplan card (`rows` / `rows_b`). Leave it empty to add it later.\n\n`periods` are the lesson times, `week_a` (and `week_b` for A/B weeks) the subjects per weekday, `items` what to take along per subject, `subjects` display names for abbreviations, `colors` a colour per subject.\n\n```yaml\nperiods:\n  - 07:55-08:40\n  - 08:45-09:30\nweek_a:\n  mo: [Deutsch, Mathe, Sport]\n  di:\n    - Mathe\n    - subject: Englisch\n      room: B202\nitems:\n  Sport: Turnbeutel\ncolors:\n  Mathe: \"#1e88e5\"\n```",
         "data": {
           "no_school_calendar": "Holiday calendar",
+          "workday_sensor": "Workday sensor",
           "timetable_yaml": "Timetable (YAML)"
         },
         "data_description": {
-          "no_school_calendar": "Optional. All-day events in this calendar are days without school."
+          "no_school_calendar": "Optional. All-day events in this calendar are days without school.",
+          "workday_sensor": "Optional. A sensor of the Workday integration: weekdays it does not count as workdays (public holidays) are days without school."
         }
       }
     },
