@@ -36,6 +36,7 @@ def _timetable_attributes(data: StundenplanData) -> dict[str, Any]:
         "count": view.get("count", 0),
         "items": ", ".join(items),
         "summary": data.shown["summary"],
+        "next_school_day": data.shown.get("next_school_day"),
         "lessons": view.get("lessons", []),
         "display": data.shown["display"],
         "week_days": data.week,
